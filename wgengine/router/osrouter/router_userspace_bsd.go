@@ -17,6 +17,7 @@ import (
 	"tailscale.com/health"
 	"tailscale.com/net/netmon"
 	"tailscale.com/net/tsaddr"
+	"tailscale.com/tsconst"
 	"tailscale.com/types/logger"
 	"tailscale.com/version"
 	"tailscale.com/wgengine/router"
@@ -152,6 +153,12 @@ func (r *userspaceBSDRouter) Set(cfg *router.Config) (reterr error) {
 			// implicitly. We mustn't try to add/delete it ourselves.
 			continue
 		}
+		if runtime.GOOS == "darwin" && tsconst.MacSplitDefaultRoutes && route.Bits() == 0 {
+			for _, half := range splitDefault(route) {
+				newRoutes[half] = true
+			}
+			continue
+		}
 		newRoutes[route] = true
 	}
 	// Delete any preexisting routes.
@@ -202,4 +209,12 @@ func (r *userspaceBSDRouter) Set(cfg *router.Config) (reterr error) {
 
 func (r *userspaceBSDRouter) Close() error {
 	return nil
+}
+
+// splitDefault returns the two halves of a default route (0.0.0.0/0 or ::/0).
+func splitDefault(p netip.Prefix) []netip.Prefix {
+	if p.Addr().Is4() {
+		return []netip.Prefix{netip.MustParsePrefix("0.0.0.0/1"), netip.MustParsePrefix("128.0.0.0/1")}
+	}
+	return []netip.Prefix{netip.MustParsePrefix("::/1"), netip.MustParsePrefix("8000::/1")}
 }

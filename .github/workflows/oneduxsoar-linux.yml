@@ -1,4 +1,6 @@
-# OneDux Soar daemon: Linux tailscaled + tailscale (amd64, arm64) as workflow artifacts.
+# OneDux Soar daemon: tailscaled + tailscale for Linux (amd64, arm64), Windows (amd64) and macOS
+# (arm64, amd64; cross-compiled with CGO_ENABLED=0 -- os/user still reads Directory Services groups
+# through libSystem, checked 2026-12-08) as workflow artifacts.
 #
 # Builds the `oneduxsoar` branch with the `onedux` tag (coexistence patch, see ONEDUX.md) plus
 # ts_omit_captiveportal (no probes to controlplane/login.tailscale.com) and ts_omit_clientupdate
@@ -85,7 +87,9 @@ jobs:
       - name: Upstream unit tests (patched packages)
         run: ./tool/go test ./tsconst/... ./util/linuxfw/... ./wgengine/router/... ./net/netmon/... ./ipn/ipnauth/... ./envknob/... ./logpolicy/... ./paths/... ./ipn/auditlog/...
       - name: Vet with the onedux tag
-        run: ./tool/go vet -tags "$TAGS" ./tsconst/ ./util/linuxfw/ ./wgengine/router/osrouter/ ./net/netmon/ ./ipn/ipnauth/ ./envknob/
+        run: |
+          ./tool/go vet -tags "$TAGS" ./tsconst/ ./util/linuxfw/ ./wgengine/router/osrouter/ ./net/netmon/ ./ipn/ipnauth/ ./envknob/
+          GOOS=darwin ./tool/go vet -tags "$TAGS" ./tsconst/ ./net/dns/ ./wgengine/router/osrouter/
       # The Windows side of the patch is plain constant substitution; make sure both variants compile.
       - name: Windows builds with and without the onedux tag
         env:
@@ -104,6 +108,8 @@ jobs:
           - { goos: linux, goarch: amd64 }
           - { goos: linux, goarch: arm64 }
           - { goos: windows, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
     env:
       LONG: ${{ needs.prepare.outputs.long }}
       SHORT: ${{ needs.prepare.outputs.short }}
@@ -135,6 +141,11 @@ jobs:
           fi
           if [ "$GOOS" = linux ]; then
             grep -a -q 'odx-input' dist/tailscaled || { echo "::error::odx- chain prefix not found"; exit 1; }
+          elif [ "$GOOS" = darwin ]; then
+            grep -a -q '4BA78ABE-22F6-4391-960B-6F64736F6172' dist/tailscaled || { echo "::error::macOS DNS key is not the onedux one"; exit 1; }
+            if grep -a -q 'FF457792-79C0-4A25-8392-D875BBEACCA6' dist/tailscaled; then
+              echo "::error::upstream macOS DNS key is still compiled in"; exit 1
+            fi
           else
             grep -a -q 'OneDux Soar IPN' dist/tailscaled.exe || { echo "::error::Windows identifiers are not the onedux ones"; exit 1; }
             if grep -a -q 'SOFTWARE\\Tailscale IPN' dist/tailscaled.exe; then

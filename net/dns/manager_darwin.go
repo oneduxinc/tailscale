@@ -17,6 +17,7 @@ import (
 	"tailscale.com/health"
 	"tailscale.com/net/dns/resolvconffile"
 	"tailscale.com/net/tsaddr"
+	"tailscale.com/tsconst"
 	"tailscale.com/types/logger"
 	"tailscale.com/util/eventbus"
 	"tailscale.com/util/mak"
@@ -92,7 +93,7 @@ func (c *darwinConfigurator) SetDNS(cfg OSConfig) error {
 	// Add a dummy file to /etc/resolver with a "search ..." directive if we have
 	// search suffixes to add.
 	if len(cfg.SearchDomains) > 0 {
-		const searchFile = "search.tailscale" // fake DNS suffix+TLD to put our search
+		const searchFile = tsconst.MacSearchResolverFile // fake DNS suffix+TLD to put our search
 		mak.Set(&keep, searchFile, true)
 		var sbuf bytes.Buffer
 		sbuf.WriteString(macResolverFileHeader)
@@ -127,7 +128,7 @@ func (c *darwinConfigurator) SetDNS(cfg OSConfig) error {
 // tailscaled's global DNS resolver. The UUID does not identify a real network
 // service; it just gives tailscaled one well-known dynamic-store location to
 // set and later remove.
-const macOSGlobalDNSKey = "State:/Network/Service/FF457792-79C0-4A25-8392-D875BBEACCA6/DNS"
+const macOSGlobalDNSKey = tsconst.MacOSGlobalDNSKey
 
 // setGlobalDNS installs cfg.Nameservers as a default resolver using
 // SystemConfiguration's dynamic store. /etc/resolver is only a split-DNS
@@ -253,7 +254,7 @@ func (c *darwinConfigurator) GetBaseConfig() (OSConfig, error) {
 	return cfg, nil
 }
 
-const macResolverFileHeader = "# Added by tailscaled\n"
+const macResolverFileHeader = tsconst.MacResolverFileHeader
 
 // removeResolverFiles deletes all files in /etc/resolver for which the shouldDelete
 // func returns true.

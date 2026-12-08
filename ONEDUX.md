@@ -54,6 +54,32 @@ adapter, addresses, firewall rules, NRPT rule or state changing.
 Not removed by `uninstall-system-daemon` (an installer has to): the `OneDuxSoar-Process`
 firewall rule, the `SOFTWARE\OneDux Soar IPN` key, `%ProgramData%\OneDux Soar`.
 
+### macOS
+
+Our daemon on macOS is the open-source `tailscaled` (utun + a LaunchDaemon installed by our
+package, with its own `--statedir`, `--socket` and `--port`), not the App Store / standalone
+app. Two things it writes into shared places get onedux values (`tsconst/macos.go`,
+`tsconst/macos_onedux.go`):
+
+| Identifier | Upstream | `onedux` build |
+|---|---|---|
+| synthetic dynamic-store key for the default resolver | `State:/Network/Service/FF457792-…/DNS` | `State:/Network/Service/4BA78ABE-…-6F64736F6172/DNS` |
+| `/etc/resolver` file header (files are only removed if they start with it) | `# Added by tailscaled` | `# Added by onedux-soar` |
+| search-domain resolver file | `search.tailscale` | `search.onedux-soar` |
+
+And one behaviour change: exit-node routes are installed as two halves (`0.0.0.0/1` +
+`128.0.0.0/1`, `::/1` + `8000::/1`) instead of a literal `0.0.0.0/0 -iface utunN`, which
+collides with the existing default route (`tsconst.MacSplitDefaultRoutes`,
+`wgengine/router/osrouter/router_userspace_bsd.go`). Choosing a location in OneDux Soar is
+choosing an exit node, so this path is the main one for us. The physical default route stays
+in place, so `net/netns` keeps binding tailscaled's own sockets to the physical interface.
+
+Who may operate: on macOS upstream already grants members of `admin` read-write access
+(`isLocalAdmin`); the `onedux-soar` group is not used there.
+
+Still shared, by design: the official Mac app (a Network Extension) also routes
+100.64.0.0/10 to its utun; while both are connected one of them wins. Product rule: one at a time.
+
 ### No log upload by default
 
 The `onedux` build never uploads logs to log.tailscale.com (`tsconst.NoLogsNoSupportByDefault`,
