@@ -175,8 +175,10 @@ jobs:
           retention-days: ${{ env.RELEASE != '' && 90 || 14 }}
           if-no-files-found: error
 
-  # Release runs only: tag the built commit (tag only, no GitHub release). Tags are never deleted,
-  # so a released binary can always be traced back to its source.
+  # Release runs only: tag the built commit and publish a GitHub release with every platform's
+  # tarball and .sha256 as assets. Workflow artifacts are kept for 14 days only (repository setting,
+  # 2026-12-08: the .3 artifacts were gone), release assets do not expire, so packagers fetch the
+  # daemon from the release (oneduxsoar's packaging/fetch-daemon.sh). Tags are never deleted.
   tag:
     if: github.event.inputs.release != ''
     needs: [prepare, build]
@@ -184,8 +186,20 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Tag the release commit
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
-        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --jq '.ref + " -> " + .object.sha'
+          LONG: ${{ needs.prepare.outputs.long }}
+        run: |
+          ls -la assets
+          n=$(ls assets/*.tar.gz | wc -l)
+          [ "$n" -ge 5 ] || { echo "::error::expected at least 5 tarballs, got $n"; exit 1; }
+          (cd assets && cat *.sha256 > SHA256SUMS && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OneDux Soar daemon $LONG" \
+            --notes "tailscaled + tailscale built with tags \`$TAGS\` from $GITHUB_SHA (run $GITHUB_RUN_ID). See ONEDUX.md." \
+            assets/*.tar.gz assets/*.sha256 assets/SHA256SUMS

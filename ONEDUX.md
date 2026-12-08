@@ -124,6 +124,11 @@ tailscaled --statedir=/var/lib/oneduxsoar --socket=/run/oneduxsoar/tailscaled.so
   --tun=odxsoar0 --port=41642 --no-logs-no-support
 ```
 
+Releases: `gh workflow run "OneDux Soar Linux" -R oneduxinc/tailscale --ref oneduxsoar -f release=N`
+builds Linux (amd64, arm64), Windows (amd64) and macOS (arm64, amd64), tags `v<upstream>-oneduxsoar.N`
+and publishes a GitHub release with the tarballs, their `.sha256` files and `SHA256SUMS`. Take the
+daemon from the release assets, not the run's artifacts (those are deleted after 14 days).
+
 ## Tests
 
 - CI: `.github/workflows/oneduxsoar-linux.yml` (despite the name it also builds windows/amd64; push to `oneduxsoar` = dev build; manual run with `release=N` = release `v<upstream>-oneduxsoar.N`, tagged). Upstream workflows are disabled in the repository settings.
